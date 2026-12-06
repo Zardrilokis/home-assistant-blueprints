@@ -1,0 +1,23 @@
+blueprint:
+  name: Supprimer un groupe
+  description: >
+    Supprime un groupe créé par le blueprint « Groupe dynamique » (ou par `group.set`).
+    Pensez à supprimer d'abord l'automatisation qui le crée, sinon il sera recréé.
+  domain: script
+  author: Zardrilokis
+  homeassistant:
+    min_version: 2024.10.0
+  source_url: https://github.com/Zardrilokis/home-assistant-blueprints/blob/main/script/remove_group.yaml
+  input:
+    group_object_id:
+      name: ID du groupe
+      description: "Partie après `group.`, par exemple `lumieres_salon`."
+      selector:
+        text: {}
+
+mode: single
+
+sequence:
+  - action: group.remove
+    data:
+      object_id: !input group_object_id
