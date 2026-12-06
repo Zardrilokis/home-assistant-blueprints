@@ -1,173 +1,221 @@
 blueprint:
   name: Create Dynamic Group based on automation
-  description: 'Ce blueprint crée des groupes d''équipements dynamiques, les maintient
-    à jour chaque heure,
-    permet de spécifier le nom, l''ID, et la pièce des groupes, de générer une liste
-    déroulante des types d''équipements disponibles,
-    et d''utiliser des mots-clés pour inclure ou exclure des équipements, ainsi que
-    d''ajouter des équipements manuellement.
-    '
+  description: >-
+    Crée (ou met à jour) un groupe d'équipements dynamique avec `group.set`.
+
+
+    Le groupe est recalculé au démarrage de Home Assistant, à chaque rechargement
+    des groupes, toutes les heures, et à chaque exécution manuelle de l'automation.
+
+
+    **Ordre de calcul des membres :**
+
+    1. On part des entités des types choisis (domaines). Si aucun domaine n'est
+       choisi mais qu'une pièce ou des mots-clés d'inclusion sont saisis, on part
+       de toutes les entités.
+
+    2. Si une pièce est choisie, on ne garde que les entités de cette pièce.
+
+    3. Si des mots-clés d'inclusion sont saisis, on ne garde que les entités dont
+       l'ID ou le nom contient au moins un des mots-clés.
+
+    4. On retire les entités dont l'ID ou le nom contient un mot-clé d'exclusion.
+
+    5. On ajoute les équipements choisis manuellement, puis on retire ceux à
+       exclure manuellement.
+
+
+    Les mots-clés ne tiennent pas compte des majuscules. Saisissez-les un par
+    ligne ou séparés par des virgules (le format liste `- mot` est aussi accepté).
+
+
+    Pour supprimer le groupe, supprimez l'automation puis appelez l'action
+    `group.remove` avec l'ID du groupe (ou redémarrez Home Assistant).
   domain: automation
+  source_url: https://github.com/Zardrilokis/home-assistant-blueprints/blob/main/Create_Dynamic_Groups.yaml
   input:
-    automation_id:
-      name: Automation Dynamic Group ID
-      description: L'ID de l'automation du groupe d'équipements à créer (Ne pas mettre d'espace, de majuscules ou de caractères spéciaux)
-      selector:
-        text:
-          multiline: false
-          multiple: false
-      default: automation_dynamic_group_name_id
-    automation_name:
-      name: Automation Dynamic Group Name
-      description: Le nom de l'automation du groupe d'équipements à créer
-      selector:
-        text:
-          multiline: false
-          multiple: false
-      default: Automation Dynamic Group Name
-    automation_description:
-      name: Automation Dynamic Group Description
-      description: La description de l'automation du groupe d'équipements à créer
-      selector:
-        text:
-          multiline: false
-          multiple: false
-      default: Automation Dynamic Group Description
-    automation_icon:
-      name: Automation Dynamic Group Icon
-      description: 'Icon to assign to the group. Example: mdi:lightbulb'
-      default: mdi:lightbulb
-      selector:
-        icon: {}
     group_id:
-      name: Dynamic Group ID
-      description: L'ID du groupe d'équipements à créer
-      selector:
-        text:
-          multiline: false
-          multiple: false
+      name: ID du groupe
+      description: >-
+        L'ID du groupe à créer, sans le préfixe `group.` (ex. `lumieres_salon`).
+        Les espaces, majuscules et accents sont convertis automatiquement.
       default: dynamic_group_id
-    group_name:
-      name: Dynamic Group Name
-      description: Le nom du groupe d'équipements à créer
       selector:
-        text:
-          multiline: false
-          multiple: false
+        text: {}
+    group_name:
+      name: Nom du groupe
+      description: Le nom affiché du groupe.
       default: Dynamic Group Name
+      selector:
+        text: {}
     group_icon:
-      name: Dynamic Group Icon
-      description: 'Icon to assign to the group. Example: mdi:lightbulb'
+      name: Icône du groupe
+      description: 'Icône du groupe. Exemple : mdi:lightbulb'
       default: mdi:lightbulb
       selector:
         icon: {}
     group_room:
-      name: Dynamic Group Room Assignment
-      description: La pièce assignée au groupe dynamique d'équipements
+      name: Pièce (filtre)
+      description: >-
+        Facultatif. Ne garde que les entités de cette pièce (directement ou via
+        leur appareil). Note : un groupe créé par `group.set` ne peut pas lui-même
+        être rattaché à une pièce.
+      default: ""
       selector:
-        area:
-          multiple: false
+        area: {}
     device_domains:
-      name: Dynamic Domain List Available
-      description: Liste des types d'équipements disponibles (Domain)
+      name: Types d'équipements (domaines)
+      description: >-
+        Domaines dans lesquels chercher. Vous pouvez en choisir plusieurs ou en
+        saisir un autre (en minuscules, ex. `input_boolean`).
+      default:
+        - light
       selector:
         select:
-          options:
-          - automation
-          - binary_sensor
-          - climate
-          - cover
-          - device_tracker
-          - light
-          - media_player
-          - person
-          - scene
-          - select
-          - sensor
-          - Siren
-          - stt
-          - sun
-          - switch
-          - Tag
-          - todo
-          - tts
-          - Update
-          - water
-          - Weather
-          - Zone
-          sort: true
+          multiple: true
           custom_value: true
-          multiple: false
-      default: light
+          sort: true
+          options:
+            - alarm_control_panel
+            - automation
+            - binary_sensor
+            - button
+            - camera
+            - climate
+            - cover
+            - device_tracker
+            - event
+            - fan
+            - humidifier
+            - input_boolean
+            - light
+            - lock
+            - media_player
+            - number
+            - person
+            - scene
+            - script
+            - select
+            - sensor
+            - siren
+            - switch
+            - todo
+            - update
+            - vacuum
+            - valve
+            - water_heater
+            - weather
+            - zone
     include_keywords:
-      name: Dynamic Include key word List
-      description: Liste de mots-clés pour inclure les équipements
+      name: Mots-clés à inclure
+      description: >-
+        Facultatif. Une entité est gardée si son ID ou son nom contient au moins
+        un de ces mots. Un mot par ligne ou séparés par des virgules.
+      default: ""
       selector:
         text:
           multiline: true
-          multiple: false
-      default: '- '
     exclude_keywords:
-      name: Dynamic key word to exclude from the list
-      description: Liste de mots-clés pour exclure les équipements
+      name: Mots-clés à exclure
+      description: >-
+        Facultatif. Une entité est retirée si son ID ou son nom contient un de
+        ces mots. Un mot par ligne ou séparés par des virgules.
+      default: ""
       selector:
         text:
           multiline: true
-          multiple: false
-      default: '- '
     manual_include:
-      name: Add manual devices list to include
-      description: Liste des équipements à inclure manuellement
+      name: Équipements à ajouter manuellement
+      description: Entités toujours ajoutées au groupe.
+      default: []
       selector:
         entity:
           multiple: true
-      default: ''
     manual_exclude:
-      name: Add manual devices list to exclude
-      description: Liste des équipements à exclure manuellement
+      name: Équipements à exclure manuellement
+      description: Entités toujours retirées du groupe.
+      default: []
       selector:
         entity:
           multiple: true
-      default: ''
-  source_url: https://github.com/Zardrilokis/home-assistant-blueprints-Generate-Dynamic-Groups/blob/f29bd824a1a890c309a88bdbbea01fafaf7fb965/Create_Dynamic_Groups
 
-trigger:
-  - platform: time_pattern
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: call_service
+    event_data:
+      domain: group
+      service: reload
+  - trigger: time_pattern
     hours: /1
 
 variables:
-  group_id: !input group_id
-  group_name: !input group_name
-  group_icon: !input group_icon
-  group_room: !input group_room
-  automation_id: !input automation_id
-  automation_name: !input automation_name
-  automation_description: !input automation_description
-  automation_icon: !input automation_icon
-  include_list: !input include_keywords
-  exclude_list: !input exclude_keywords
-  domains: !input device_domains
-  manual_include: !input manual_include
-  manual_exclude: !input manual_exclude
-  entities: '{{ states | selectattr(''domain'',''in'',domains.split('' '')) | map(attribute=''entity_id'') | list }}'
+  input_group_id: !input group_id
+  input_group_name: !input group_name
+  input_group_icon: !input group_icon
+  input_group_room: !input group_room
+  input_domains: !input device_domains
+  input_include: !input include_keywords
+  input_exclude: !input exclude_keywords
+  input_manual_include: !input manual_include
+  input_manual_exclude: !input manual_exclude
 
-condition:
-  condition: template
-  value_template: '{{ (include_list | trim | length == 0 or entity_id in include_list
-    | regex_findall(find=''(.*)'', ignorecase=True)) and not (exclude_list | trim
-    | length != 0 and entity_id in exclude_list | regex_findall(find=''(.*)'', ignorecase=True))
-    }}'
+  # ID du groupe nettoyé : sans "group.", en minuscules, sans espaces ni accents.
+  group_object_id: >-
+    {{ (input_group_id | string | trim | regex_replace('^group\.', '')) | slugify }}
+  # Domaines toujours sous forme de liste, en minuscules.
+  domain_list: >-
+    {%- set d = input_domains if input_domains else [] -%}
+    {%- set d = [d] if d is string else d -%}
+    {{ d | map('string') | map('trim') | map('lower') | reject('eq', '') | list }}
+  # Mots-clés : un par ligne ou séparés par des virgules / points-virgules.
+  include_list: >-
+    {{ (input_include or '') | string | lower | regex_findall('[^,;\n]+')
+       | map('regex_replace', '^[ \t]*-?[ \t]*', '') | map('trim')
+       | reject('eq', '') | list }}
+  exclude_list: >-
+    {{ (input_exclude or '') | string | lower | regex_findall('[^,;\n]+')
+       | map('regex_replace', '^[ \t]*-?[ \t]*', '') | map('trim')
+       | reject('eq', '') | list }}
+  manual_include_list: >-
+    {%- set m = input_manual_include if input_manual_include else [] -%}
+    {{ ([m] if m is string else m) | list }}
+  manual_exclude_list: >-
+    {%- set m = input_manual_exclude if input_manual_exclude else [] -%}
+    {{ ([m] if m is string else m) | list }}
+  area_entity_list: >-
+    {{ area_entities(input_group_room) if input_group_room else [] }}
 
-action:
-  - service: group.set
+  group_members: >-
+    {%- set own = 'group.' ~ group_object_id -%}
+    {%- set dynamic = domain_list | count > 0 or include_list | count > 0
+                      or input_group_room -%}
+    {%- set ns = namespace(ids=[]) -%}
+    {%- if dynamic -%}
+      {%- set candidates = states | selectattr('domain', 'in', domain_list) | list
+                           if domain_list | count > 0 else states | list -%}
+      {%- for s in candidates -%}
+        {%- set hay = (s.entity_id ~ ' ' ~ s.name) | lower -%}
+        {%- set ok_area = not input_group_room or s.entity_id in area_entity_list -%}
+        {%- set ok_inc = include_list | count == 0
+                         or include_list | select('in', hay) | list | count > 0 -%}
+        {%- set ko_exc = exclude_list | select('in', hay) | list | count > 0 -%}
+        {%- if ok_area and ok_inc and not ko_exc and s.entity_id != own -%}
+          {%- set ns.ids = ns.ids + [s.entity_id] -%}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endif -%}
+    {{ (ns.ids + manual_include_list) | reject('in', manual_exclude_list)
+       | reject('eq', own) | unique | sort | list }}
+
+actions:
+  - action: group.set
     data:
-      object_id: group_id
-      name: group_name
-      entities: '{{ entities }}'
-      icon: group_icon
-      area_id: group_room
-
-#object_id: automation_id
-#name: automation_name
-#description: automation_description
-#area_id: automation_icon
+      object_id: "{{ group_object_id }}"
+      name: "{{ input_group_name }}"
+      icon: "{{ input_group_icon }}"
+      entities: "{{ group_members }}"
