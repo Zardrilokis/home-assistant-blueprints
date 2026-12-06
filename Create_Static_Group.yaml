@@ -1,0 +1,88 @@
+blueprint:
+  name: Create Group Based on Domain List
+  description: |
+    This blueprint creates a group containing every entity of the selected domains.
+
+    The group is (re)created when Home Assistant starts and when groups are reloaded.
+    Run the automation manually to refresh the member list at any time.
+  domain: automation
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    group_name:
+      name: Group Name
+      description: The name of the group to create
+      selector:
+        text: {}
+      default: "My Group"
+    group_id:
+      name: Group ID
+      description: The object ID of the group to create (group.<id>)
+      selector:
+        text: {}
+      default: "my_group"
+    group_icon:
+      name: Group Icon
+      description: 'Icon to assign to the group. Example: mdi:lightbulb'
+      default: mdi:lightbulb
+      selector:
+        icon: {}
+    device_domains:
+      name: Domain List
+      description: Domains whose entities are included in the group
+      selector:
+        select:
+          multiple: true
+          options:
+            - "automation"
+            - "binary_sensor"
+            - "climate"
+            - "cover"
+            - "device_tracker"
+            - "light"
+            - "media_player"
+            - "person"
+            - "scene"
+            - "select"
+            - "sensor"
+            - "siren"
+            - "stt"
+            - "sun"
+            - "switch"
+            - "tag"
+            - "todo"
+            - "tts"
+            - "update"
+            - "water_heater"
+            - "weather"
+            - "zone"
+      default:
+        - "light"
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: call_service
+    event_data:
+      domain: group
+      service: reload
+
+variables:
+  group_name: !input group_name
+  group_id: !input group_id
+  group_icon: !input group_icon
+  device_domains: !input device_domains
+  domains: "{{ [device_domains] if device_domains is string else device_domains }}"
+  entities: "{{ states | selectattr('domain', 'in', domains) | map(attribute='entity_id') | list }}"
+
+actions:
+  - action: group.set
+    data:
+      object_id: "{{ group_id }}"
+      name: "{{ group_name }}"
+      icon: "{{ group_icon }}"
+      entities: "{{ entities }}"
