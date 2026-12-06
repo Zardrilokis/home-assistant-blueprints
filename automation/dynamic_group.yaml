@@ -1,0 +1,209 @@
+blueprint:
+  name: Groupe dynamique
+  description: >
+    Crée et tient à jour un groupe d'entités (`group.<id>`) à partir de filtres :
+    domaines, pièces, étiquettes et mots-clés, avec des ajouts et retraits manuels.
+
+
+    **Ordre d'application**
+
+    1. On part des entités des domaines choisis (ou de toutes si aucun domaine).
+
+    2. On ne garde que celles des pièces choisies, puis des étiquettes choisies.
+
+    3. On ne garde que celles dont l'ID ou le nom contient au moins un mot-clé à inclure.
+
+    4. On retire celles dont l'ID ou le nom contient un mot-clé à exclure.
+
+    5. On ajoute puis on retire les entités choisies à la main.
+
+
+    Si aucun filtre dynamique (domaine, pièce, étiquette, mot-clé) n'est rempli,
+    le groupe ne contient que les entités ajoutées à la main.
+    Les mots-clés ne tiennent pas compte des majuscules.
+
+
+    Le groupe est recalculé au démarrage, au rechargement des groupes, quand une
+    entité est ajoutée, supprimée ou renommée, chaque heure, et à chaque
+    exécution manuelle de l'automatisation.
+
+
+    Pour supprimer le groupe : supprimez l'automatisation puis lancez le script
+    « Supprimer un groupe » (ou redémarrez Home Assistant).
+  domain: automation
+  author: Zardrilokis
+  homeassistant:
+    min_version: 2024.10.0
+  source_url: https://github.com/Zardrilokis/home-assistant-blueprints/blob/main/automation/dynamic_group.yaml
+  input:
+    group_section:
+      name: Groupe
+      icon: mdi:group
+      input:
+        group_object_id:
+          name: ID du groupe
+          description: >
+            Partie après `group.` (minuscules, chiffres et `_` uniquement).
+            Exemple : `lumieres_salon` crée `group.lumieres_salon`.
+          default: groupe_dynamique
+          selector:
+            text: {}
+        group_name:
+          name: Nom du groupe
+          default: Groupe dynamique
+          selector:
+            text: {}
+        group_icon:
+          name: Icône du groupe
+          default: mdi:lightbulb-group
+          selector:
+            icon: {}
+    filter_section:
+      name: Filtres dynamiques
+      icon: mdi:filter
+      input:
+        domains:
+          name: Domaines
+          description: Types d'entités à inclure. Vous pouvez taper un domaine absent de la liste.
+          default: []
+          selector:
+            select:
+              multiple: true
+              custom_value: true
+              sort: true
+              options:
+                - automation
+                - binary_sensor
+                - button
+                - camera
+                - climate
+                - cover
+                - device_tracker
+                - fan
+                - humidifier
+                - input_boolean
+                - light
+                - lock
+                - media_player
+                - number
+                - person
+                - scene
+                - script
+                - select
+                - sensor
+                - siren
+                - switch
+                - update
+                - vacuum
+                - valve
+                - water_heater
+                - weather
+        areas:
+          name: Pièces
+          description: Ne garder que les entités de ces pièces (celles de leurs appareils comprises).
+          default: []
+          selector:
+            area:
+              multiple: true
+        labels:
+          name: Étiquettes
+          description: Ne garder que les entités portant au moins une de ces étiquettes.
+          default: []
+          selector:
+            label:
+              multiple: true
+        include_keywords:
+          name: Mots-clés à inclure
+          description: Ne garder que les entités dont l'ID ou le nom contient au moins un de ces mots.
+          default: []
+          selector:
+            text:
+              multiple: true
+        exclude_keywords:
+          name: Mots-clés à exclure
+          description: Retirer les entités dont l'ID ou le nom contient un de ces mots.
+          default: []
+          selector:
+            text:
+              multiple: true
+    manual_section:
+      name: Ajustements manuels
+      icon: mdi:hand-back-right
+      collapsed: true
+      input:
+        entities_to_add:
+          name: Entités à ajouter
+          default: []
+          selector:
+            entity:
+              multiple: true
+        entities_to_remove:
+          name: Entités à retirer
+          default: []
+          selector:
+            entity:
+              multiple: true
+
+mode: queued
+max: 3
+max_exceeded: silent
+
+triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: call_service
+    event_data:
+      domain: group
+      service: reload
+  - trigger: event
+    event_type: entity_registry_updated
+  - trigger: time_pattern
+    minutes: 0
+
+variables:
+  group_object_id: !input group_object_id
+  group_name: !input group_name
+  group_icon: !input group_icon
+  domains_in: !input domains
+  areas_in: !input areas
+  labels_in: !input labels
+  includes_in: !input include_keywords
+  excludes_in: !input exclude_keywords
+  add_in: !input entities_to_add
+  remove_in: !input entities_to_remove
+  group_members: >-
+    {%- macro as_list(v) -%}{{ ([v] if v is string else (v or [])) | reject('eq', '') | list | to_json }}{%- endmacro -%}
+    {%- set domains = as_list(domains_in) | from_json | map('lower') | map('trim') | list -%}
+    {%- set areas = as_list(areas_in) | from_json -%}
+    {%- set labels = as_list(labels_in) | from_json -%}
+    {%- set includes = as_list(includes_in) | from_json | map('lower') | map('trim') | reject('eq', '') | list -%}
+    {%- set excludes = as_list(excludes_in) | from_json | map('lower') | map('trim') | reject('eq', '') | list -%}
+    {%- set to_add = as_list(add_in) | from_json -%}
+    {%- set to_remove = as_list(remove_in) | from_json -%}
+    {%- set self_id = 'group.' ~ group_object_id -%}
+    {%- set ns = namespace(area_ents=[], label_ents=[], ids=[]) -%}
+    {%- for a in areas -%}{%- set ns.area_ents = ns.area_ents + area_entities(a) -%}{%- endfor -%}
+    {%- for l in labels -%}{%- set ns.label_ents = ns.label_ents + label_entities(l) -%}{%- endfor -%}
+    {%- if domains or areas or labels or includes -%}
+      {%- set candidates = states | selectattr('domain', 'in', domains) | list if domains else states | list -%}
+      {%- for s in candidates -%}
+        {%- set text = (s.entity_id ~ ' ' ~ s.name) | lower -%}
+        {%- if s.entity_id != self_id
+              and (not areas or s.entity_id in ns.area_ents)
+              and (not labels or s.entity_id in ns.label_ents)
+              and (not includes or includes | select('in', text) | list | count > 0)
+              and not (excludes | select('in', text) | list | count > 0) -%}
+          {%- set ns.ids = ns.ids + [s.entity_id] -%}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endif -%}
+    {{ (ns.ids + to_add) | reject('in', to_remove) | reject('eq', self_id) | unique | sort | list }}
+
+actions:
+  - action: group.set
+    data:
+      object_id: "{{ group_object_id | trim | lower }}"
+      name: "{{ group_name }}"
+      icon: "{{ group_icon }}"
+      entities: "{{ group_members }}"
