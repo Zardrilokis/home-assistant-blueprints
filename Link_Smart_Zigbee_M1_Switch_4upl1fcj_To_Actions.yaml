@@ -1,0 +1,236 @@
+blueprint:
+  name: Interrupteur Tuya Zigbee M1 (4upl1fcj) - actions par bouton
+  description: >-
+    Associe des actions aux 4 boutons du Smart Zigbee M1 Switch (4upl1fcj)
+    ajouté via l'intégration Tuya officielle.
+
+
+    L'intégration Tuya crée une entité « événement » par bouton
+    (ex. `event.interrupteur_m1_bouton_1`). Choisissez-les ci-dessous, puis
+    définissez les actions pour l'appui simple, le double appui et l'appui long.
+    Les actions laissées vides ne font rien.
+  domain: automation
+  author: Zardrilokis
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    bouton_1:
+      name: Bouton 1
+      icon: mdi:numeric-1-box-outline
+      collapsed: false
+      input:
+        bouton_1_entite:
+          name: Entité du bouton 1
+          description: Entité événement « Bouton 1 » de l'interrupteur.
+          selector:
+            entity:
+              filter:
+                - integration: tuya
+                  domain: event
+                  device_class: button
+        bouton_1_click:
+          name: Appui simple
+          default: []
+          selector:
+            action: {}
+        bouton_1_double_click:
+          name: Double appui
+          default: []
+          selector:
+            action: {}
+        bouton_1_press:
+          name: Appui long
+          default: []
+          selector:
+            action: {}
+    bouton_2:
+      name: Bouton 2
+      icon: mdi:numeric-2-box-outline
+      collapsed: true
+      input:
+        bouton_2_entite:
+          name: Entité du bouton 2
+          description: Entité événement « Bouton 2 » de l'interrupteur.
+          selector:
+            entity:
+              filter:
+                - integration: tuya
+                  domain: event
+                  device_class: button
+        bouton_2_click:
+          name: Appui simple
+          default: []
+          selector:
+            action: {}
+        bouton_2_double_click:
+          name: Double appui
+          default: []
+          selector:
+            action: {}
+        bouton_2_press:
+          name: Appui long
+          default: []
+          selector:
+            action: {}
+    bouton_3:
+      name: Bouton 3
+      icon: mdi:numeric-3-box-outline
+      collapsed: true
+      input:
+        bouton_3_entite:
+          name: Entité du bouton 3
+          description: Entité événement « Bouton 3 » de l'interrupteur.
+          selector:
+            entity:
+              filter:
+                - integration: tuya
+                  domain: event
+                  device_class: button
+        bouton_3_click:
+          name: Appui simple
+          default: []
+          selector:
+            action: {}
+        bouton_3_double_click:
+          name: Double appui
+          default: []
+          selector:
+            action: {}
+        bouton_3_press:
+          name: Appui long
+          default: []
+          selector:
+            action: {}
+    bouton_4:
+      name: Bouton 4
+      icon: mdi:numeric-4-box-outline
+      collapsed: true
+      input:
+        bouton_4_entite:
+          name: Entité du bouton 4
+          description: Entité événement « Bouton 4 » de l'interrupteur.
+          selector:
+            entity:
+              filter:
+                - integration: tuya
+                  domain: event
+                  device_class: button
+        bouton_4_click:
+          name: Appui simple
+          default: []
+          selector:
+            action: {}
+        bouton_4_double_click:
+          name: Double appui
+          default: []
+          selector:
+            action: {}
+        bouton_4_press:
+          name: Appui long
+          default: []
+          selector:
+            action: {}
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input bouton_1_entite
+    id: bouton_1
+  - trigger: state
+    entity_id: !input bouton_2_entite
+    id: bouton_2
+  - trigger: state
+    entity_id: !input bouton_3_entite
+    id: bouton_3
+  - trigger: state
+    entity_id: !input bouton_4_entite
+    id: bouton_4
+
+conditions:
+  # Ne réagit qu'à un vrai appui : ignore les retours après une perte de
+  # connexion (« indisponible ») et les passages vers « inconnu ».
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none
+         and trigger.from_state.state != 'unavailable'
+         and trigger.to_state.state not in ['unavailable', 'unknown'] }}
+
+variables:
+  type_appui: "{{ trigger.to_state.attributes.event_type }}"
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: bouton_1
+          - condition: template
+            value_template: "{{ type_appui == 'click' }}"
+        sequence: !input bouton_1_click
+      - conditions:
+          - condition: trigger
+            id: bouton_1
+          - condition: template
+            value_template: "{{ type_appui == 'double_click' }}"
+        sequence: !input bouton_1_double_click
+      - conditions:
+          - condition: trigger
+            id: bouton_1
+          - condition: template
+            value_template: "{{ type_appui == 'press' }}"
+        sequence: !input bouton_1_press
+      - conditions:
+          - condition: trigger
+            id: bouton_2
+          - condition: template
+            value_template: "{{ type_appui == 'click' }}"
+        sequence: !input bouton_2_click
+      - conditions:
+          - condition: trigger
+            id: bouton_2
+          - condition: template
+            value_template: "{{ type_appui == 'double_click' }}"
+        sequence: !input bouton_2_double_click
+      - conditions:
+          - condition: trigger
+            id: bouton_2
+          - condition: template
+            value_template: "{{ type_appui == 'press' }}"
+        sequence: !input bouton_2_press
+      - conditions:
+          - condition: trigger
+            id: bouton_3
+          - condition: template
+            value_template: "{{ type_appui == 'click' }}"
+        sequence: !input bouton_3_click
+      - conditions:
+          - condition: trigger
+            id: bouton_3
+          - condition: template
+            value_template: "{{ type_appui == 'double_click' }}"
+        sequence: !input bouton_3_double_click
+      - conditions:
+          - condition: trigger
+            id: bouton_3
+          - condition: template
+            value_template: "{{ type_appui == 'press' }}"
+        sequence: !input bouton_3_press
+      - conditions:
+          - condition: trigger
+            id: bouton_4
+          - condition: template
+            value_template: "{{ type_appui == 'click' }}"
+        sequence: !input bouton_4_click
+      - conditions:
+          - condition: trigger
+            id: bouton_4
+          - condition: template
+            value_template: "{{ type_appui == 'double_click' }}"
+        sequence: !input bouton_4_double_click
+      - conditions:
+          - condition: trigger
+            id: bouton_4
+          - condition: template
+            value_template: "{{ type_appui == 'press' }}"
+        sequence: !input bouton_4_press
